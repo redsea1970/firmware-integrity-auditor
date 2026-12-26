@@ -1,0 +1,14 @@
+{
+  "algorithm": "SHA-256",
+  "created_at": "2026-12-26T12:44:06.399042+00:00",
+  "files": {
+    "boot.bin": {
+      "sha256": "74f81fe167d99b4cb41d6d0ccda82278caee9f3e2f25d5e5a3936ff3dcec60d0",
+      "size": 5
+    },
+    "kernel.bin": {
+      "sha256": "5f53c0ff07ba5d9a330e68c95dabb1a9bc49e29f9ed53f6fa7c6d99abb000050",
+      "size": 4
+    }
+  }
+}
