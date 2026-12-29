@@ -4,7 +4,7 @@ import pytest
 
 from firmware_integrity_auditor.auditor import audit_firmware
 from firmware_integrity_auditor.hashing import calculate_sha256
-from firmware_integrity_auditor.manifest import build_manifest
+from firmware_integrity_auditor.manifest import FirmwareManifest, build_manifest
 from firmware_integrity_auditor.storage import load_manifest, save_manifest
 
 
@@ -86,3 +86,87 @@ def test_load_manifest_rejects_invalid_checksum(tmp_path: Path) -> None:
 def test_build_manifest_rejects_missing_directory(tmp_path: Path) -> None:
     with pytest.raises(NotADirectoryError):
         build_manifest(tmp_path / "missing")
+
+def test_audit_rejects_missing_directory(tmp_path: Path) -> None:
+    baseline: FirmwareManifest = {
+        "algorithm": "SHA-256",
+        "created_at": "2026-01-01T00:00:00+00:00",
+        "files": {},
+    }
+
+    with pytest.raises(NotADirectoryError):
+        audit_firmware(tmp_path / "missing", baseline)
+
+
+def test_audit_rejects_unsupported_algorithm(tmp_path: Path) -> None:
+    baseline: FirmwareManifest = {
+        "algorithm": "MD5",
+        "created_at": "2026-01-01T00:00:00+00:00",
+        "files": {},
+    }
+
+    with pytest.raises(ValueError, match="Unsupported checksum algorithm"):
+        audit_firmware(tmp_path, baseline)
+
+
+def test_build_manifest_skips_symlinks(tmp_path: Path) -> None:
+    target = tmp_path / "firmware.bin"
+    target.write_bytes(b"firmware")
+    link = tmp_path / "firmware-link.bin"
+
+    try:
+        link.symlink_to(target)
+    except (OSError, NotImplementedError):
+        pytest.skip("Symbolic links are unavailable")
+
+    manifest = build_manifest(tmp_path)
+
+    assert set(manifest["files"]) == {"firmware.bin"}
+
+@pytest.mark.parametrize(
+    ("content", "error_type", "error"),
+    [
+        ("[]", TypeError, "Manifest must be a JSON object"),
+        (
+            '{"algorithm":"MD5","created_at":"now","files":{}}',
+            ValueError,
+            "Unsupported or missing checksum algorithm",
+        ),
+        (
+            '{"algorithm":"SHA-256","created_at":1,"files":{}}',
+            TypeError,
+            "Manifest creation timestamp is missing",
+        ),
+        (
+            '{"algorithm":"SHA-256","created_at":"now","files":[]}',
+            TypeError,
+            "Manifest files must be a JSON object",
+        ),
+        (
+            '{"algorithm":"SHA-256","created_at":"now","files":{"x.bin":[]}}',
+            TypeError,
+            "Invalid file record",
+        ),
+        (
+            (
+                '{"algorithm":"SHA-256","created_at":"now",'
+                '"files":{"x.bin":{"sha256":"'
+                'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",'
+                '"size":-1}}}'
+            ),
+            ValueError,
+            "Invalid file size",
+        ),
+    ],
+)
+def test_load_manifest_rejects_invalid_structure(
+    tmp_path: Path,
+    content: str,
+    error_type: type[Exception],
+    error: str,
+) -> None:
+    manifest_path = tmp_path / "invalid.json"
+    manifest_path.write_text(content, encoding="utf-8")
+
+    with pytest.raises(error_type, match=error):
+        load_manifest(manifest_path)

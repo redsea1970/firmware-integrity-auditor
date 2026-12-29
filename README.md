@@ -48,7 +48,7 @@ flowchart TD
     C --> D[Baseline JSON]
     D --> E[Integrity auditor]
     B --> E
-    E --> F[Compare file hashes and sizes]
+    E --> F[Compare file hashes]
     F --> G[Audit report]
     G --> H[Clean or changes detected]
 ```
@@ -121,7 +121,7 @@ mypy src tests
 pytest -q
 ```
 
-Current test suite: 7 automated tests.
+Current test suite: 22 automated tests.
 
 ## Security considerations and limitations
 
